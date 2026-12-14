@@ -4,7 +4,7 @@ import { auth } from "../utils/firebase";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { addUser, removeUser } from "../utils/userSlice";
-import { DEFAULT_USER_ICON, LOGO } from "../utils/constants";
+import { DEFAULT_USER_ICON } from "../utils/constants";
 import { setToggleGptSearch } from "../utils/gptSlice";
 
 const Header = () => {
@@ -68,10 +68,12 @@ const Header = () => {
       <button
         type="button"
         onClick={handleLogoClick}
-        className="focus:outline-none"
-        aria-label="Netflix Home"
+        className="focus:outline-none flex items-center"
+        aria-label="StreamGPT Home"
       >
-        <img className="w-24 md:w-40 object-contain" src={LOGO} alt="Netflix logo" />
+        <span className="text-red-600 font-black tracking-tighter text-2xl md:text-3xl select-none">
+          STREAM<span className="text-white">GPT</span>
+        </span>
       </button>
 
       {user && (

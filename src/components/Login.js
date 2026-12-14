@@ -138,7 +138,7 @@ const Login = () => {
           </button>
 
           <p className="text-gray-400 text-sm mt-2">
-            {!isSignInForm ? "Already have an account? " : "New to Netflix? "}
+            {!isSignInForm ? "Already have an account? " : "New to StreamGPT? "}
             <button
               type="button"
               onClick={toggleSignInForm}
@@ -146,6 +146,10 @@ const Login = () => {
             >
               {!isSignInForm ? "Sign In now" : "Sign Up now"}
             </button>
+          </p>
+
+          <p className="text-[11px] text-gray-500 mt-5 pt-4 border-t border-white/10 text-center">
+            Portfolio Demo Project — AI Movie Explorer (Not affiliated with Netflix)
           </p>
         </form>
       </div>
