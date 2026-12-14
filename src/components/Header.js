@@ -1,72 +1,114 @@
-import React, { useEffect } from 'react'
+import React, { useEffect } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
-import { auth } from '../utils/firebase';
-import { useNavigate } from 'react-router-dom';
-import { useDispatch, useSelector } from 'react-redux';
-import { addUser, removeUser } from '../utils/userSlice';
-import { LOGO } from '../utils/constants';
-import { setToggleGptSearch } from '../utils/gptSlice';
+import { auth } from "../utils/firebase";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+import { addUser, removeUser } from "../utils/userSlice";
+import { DEFAULT_USER_ICON, LOGO } from "../utils/constants";
+import { setToggleGptSearch } from "../utils/gptSlice";
 
 const Header = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const user = useSelector(store => store.user);
-  const toggleGptSearch = useSelector(store => store.gpt.toggleGptSearch);
-  // if(!user){
-  //   navigate(`/login`);
-  // }
-  const handleSignOut = () =>{
-      signOut(auth).then(() => {
-        navigate("/login");
-      }).catch((error) => {
-        navigate("/error");
-      });
-  }
-  useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, (user) => {
-        if (user) {
-            const { uid, email, displayName, photoURL } = user;
-            dispatch(addUser({uid: uid, email: email, displayName: displayName, photoURL:photoURL }));
-            navigate("/");
-        } else {
-            dispatch(removeUser());
-            navigate("/login");
-        }
-        });
-        return () => unsubscribe();
-    }, []);
+  const location = useLocation();
+  const user = useSelector((store) => store.user);
+  const toggleGptSearch = useSelector((store) => store.gpt.toggleGptSearch);
 
-    const handleToggleGpt = () =>{
-          dispatch(setToggleGptSearch());
+  const handleSignOut = () => {
+    signOut(auth)
+      .then(() => {
+        navigate("/login");
+      })
+      .catch((error) => {
+        console.error("Sign out failed:", error);
+      });
+  };
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser) {
+        const { uid, email, displayName, photoURL } = firebaseUser;
+        dispatch(addUser({ uid, email, displayName, photoURL }));
+        if (location.pathname === "/login") {
+          navigate("/");
+        }
+      } else {
+        dispatch(removeUser());
+        if (location.pathname !== "/login") {
+          navigate("/login");
+        }
+      }
+    });
+    return () => unsubscribe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleLogoClick = () => {
+    if (toggleGptSearch) {
+      dispatch(setToggleGptSearch());
     }
+    if (user && location.pathname !== "/") {
+      navigate("/");
+    }
+  };
+
+  const handleToggleGpt = () => {
+    if (location.pathname !== "/") {
+      navigate("/");
+      if (!toggleGptSearch) {
+        dispatch(setToggleGptSearch());
+      }
+      return;
+    }
+    dispatch(setToggleGptSearch());
+  };
 
   return (
-    <div className='absolute w-full px-2 md:px-4 py-1 md:py-2 bg-gradient-to-b from-black z-10 flex justify-between'>
-        <img 
-        className='w-24 aspect-video md:w-44'
-        src= {LOGO}
-        alt="logo" />
-        {
-          user && (
-              <div className='flex text-white m-4 items-center gap-6'>
-                <div className="flex items-center gap-2">
-                <img 
-                  className='rounded-sm w-9 h-9'
-                src={user.photoURL}
-                alt='user'/>
-                <p className='hidden md:block'>{user.displayName}</p>
-                </div>
-                <button className='font-medium text-white hover:text-red-600 ease-in-out'
-                 onClick={handleToggleGpt}
-                >{toggleGptSearch ? "Home" : "Gpt Search" }</button>
-                <button className='sm:text-sm border border-red-600 rounded-lg px-4 py-2 hover:bg-red-600 ease-in-out transition-all'
-                onClick={handleSignOut}
-                >Sign Out</button>
-              </div>
-          )
-        }
-    </div>
-  )
-}
+    <header className="fixed top-0 left-0 w-full px-4 md:px-8 py-2 bg-gradient-to-b from-black/90 via-black/60 to-transparent z-40 flex items-center justify-between transition-colors">
+      <button
+        type="button"
+        onClick={handleLogoClick}
+        className="focus:outline-none"
+        aria-label="Netflix Home"
+      >
+        <img className="w-24 md:w-40 object-contain" src={LOGO} alt="Netflix logo" />
+      </button>
 
-export default Header
+      {user && (
+        <div className="flex items-center gap-3 md:gap-5 text-white">
+          <button
+            type="button"
+            onClick={handleToggleGpt}
+            className="px-3 md:px-4 py-1.5 rounded-md text-xs md:text-sm font-semibold bg-purple-700/80 hover:bg-purple-600 text-white transition-colors"
+          >
+            {toggleGptSearch ? "Home" : "GPT Search"}
+          </button>
+
+          <div className="flex items-center gap-2">
+            <img
+              className="rounded w-8 h-8 md:w-9 md:h-9 object-cover border border-white/20"
+              src={user.photoURL || DEFAULT_USER_ICON}
+              onError={(e) => {
+                e.currentTarget.src = DEFAULT_USER_ICON;
+              }}
+              alt={user.displayName || "User"}
+            />
+            <span className="hidden md:inline text-sm font-medium text-gray-200 max-w-[120px] truncate">
+              {user.displayName}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="text-xs md:text-sm border border-red-600 rounded-md px-3 md:px-4 py-1.5 hover:bg-red-600 text-white font-medium transition-colors"
+          >
+            Sign Out
+          </button>
+        </div>
+      )}
+    </header>
+  );
+};
+
+export default Header;

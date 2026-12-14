@@ -1,20 +1,10 @@
-import { useEffect } from "react";
-import { API_OPTIONS } from "../utils/constants";
-import { useDispatch, useSelector } from "react-redux";
 import { addNowPlayingMovies } from "../utils/moiveSlice";
+import useTmdbMovieList from "./useTmdbMovieList";
 
+const selectNowPlaying = (store) => store.movies.nowPlayingMovies;
 
-const useNowPlayingMovie = () =>{
-    const dispatch = useDispatch();
-    const nowPlayingMovies = useSelector(store => store.movies.nowPlayingMovies);
-    const getNowPlayingMovies = async() =>{
-    const data = await fetch('https://api.themoviedb.org/3/movie/now_playing?language=en-US&page=1', API_OPTIONS)
-    const json = await data.json();
-    dispatch(addNowPlayingMovies(json.results));
-  };
-  useEffect(()=>{
-    !nowPlayingMovies && getNowPlayingMovies();
-  },[])
-}
+const useNowPlayingMovie = () => {
+  useTmdbMovieList("movie/now_playing?language=en-US&page=1", selectNowPlaying, addNowPlayingMovies);
+};
 
 export default useNowPlayingMovie;

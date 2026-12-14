@@ -1,66 +1,141 @@
-import React, { useRef } from 'react'
-import { model } from '../utils/gemini';
-import { API_OPTIONS } from '../utils/constants';
-import { useDispatch } from 'react-redux';
-import { addGptResults } from '../utils/gptSlice';
+import React, { useRef } from "react";
+import { model } from "../utils/gemini";
+import { API_OPTIONS, GEMINI_API_KEY } from "../utils/constants";
+import { useDispatch, useSelector } from "react-redux";
+import { addGptResults, setGptError, setGptLoading } from "../utils/gptSlice";
+
+const SAMPLE_PROMPTS = [
+  "Mind-bending sci-fi thrillers",
+  "90s feel-good comedies",
+  "Top Tamil action movies",
+  "Oscar-winning dramas",
+];
 
 const GptSearchBar = () => {
   const dispatch = useDispatch();
   const searchText = useRef(null);
+  const { isLoading, error } = useSelector((store) => store.gpt);
 
-  const getEachMovieDetails = async( movieName ) =>{
-    const data =await fetch("https://api.themoviedb.org/3/search/movie?query="+ movieName +"&include_adult=false&language=en-US&page=1", API_OPTIONS);
-    const json = await data.json();
-    return json.results;
-  }
+  const getEachMovieDetails = async (movieName) => {
+    const response = await fetch(
+      `https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(
+        movieName
+      )}&include_adult=false&language=en-US&page=1`,
+      API_OPTIONS
+    );
+    if (!response.ok) {
+      throw new Error(`TMDB search failed (${response.status})`);
+    }
+    const json = await response.json();
+    return json.results || [];
+  };
 
-  const generationConfig = {
-  temperature: 1,
-  topP: 0.95,
-  topK: 64,
-  maxOutputTokens: 8192,
-  responseMimeType: "text/plain",
-};
-  const handleGPTClick = async() =>{
-    const prompt = "You are movie recommended system, i need you to suggest the movie based on the user input, the user input is " + searchText.current.value + ". the result will looks like, i will give the example for you, you will need to give the same format answer for me and give only 5 movie name and no need to add anything just movie name with comma seprated , the example is  'nanban, kodi, leo, master, legend'";
-      const chatSession = model.startChat({
-        generationConfig,
-        history: [
-      {
-        role: "user",
-        parts: [
-          {text: "You are movie recommended system, i need you to suggest the movie based on the user input, the user input is  Vijay most famous romatic movie . the result will looks like, i will give the example for you, you will need to give the same format answer for me and give only 5 movie name and no need to add anything just movie name with comma seprated , the example is 'nanban, kodi, leo, master, legend'"},
-        ],
-      },
-      {
-        role: "model",
-        parts: [
-          {text: "'Pokkiri,Kavalan,Thulladha Manamum Thullum,Ghilli,Kadhalukku Mariyadhai' \n"},
-        ],
-      },
-    ],
-    });
-      const result = await chatSession.sendMessage(prompt);
-      const gptResults = result.response.text().split(",");
-      //? this will return the promises because it will make all the call's next to next , it doesn't wait until the promise is get resolved
-      // const moviePromises = getEachMovieDetails(gptResults[0]);
-      const moviePromises = gptResults.map((movie) => getEachMovieDetails(movie));
-      //? need to resolve the promise
-      const movieResults =await Promise.all(moviePromises);
-      dispatch(addGptResults({movieResults:movieResults, movieQuery: gptResults }));
-  }
+  const runSearch = async (query) => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      dispatch(setGptError("Please enter what kind of movies you're looking for."));
+      return;
+    }
+
+    if (!GEMINI_API_KEY) {
+      dispatch(setGptError("Gemini API key is missing. Add REACT_APP_GEMINI_API_KEY in .env.local."));
+      return;
+    }
+
+    dispatch(setGptLoading(true));
+    try {
+      const prompt = `Act as a movie recommendation system. Suggest exactly 5 movies for the query: "${trimmed}". Return ONLY a comma-separated list of the 5 movie titles with no quotes, numbering, or extra text. Example: Inception, Interstellar, The Matrix, Arrival, Ex Machina`;
+
+      const result = await model.generateContent(prompt);
+      const rawText = result.response.text();
+
+      const gptResults = rawText
+        .split(",")
+        .map((title) => title.replace(/^[\d.\s'"]+|['"\n\r]+$/g, "").trim())
+        .filter(Boolean)
+        .slice(0, 5);
+
+      if (gptResults.length === 0) {
+        throw new Error("Could not parse movie recommendations from AI.");
+      }
+
+      const movieResults = await Promise.all(
+        gptResults.map((movie) => getEachMovieDetails(movie))
+      );
+
+      dispatch(addGptResults({ movieResults, movieQuery: gptResults }));
+    } catch (err) {
+      console.error("GPT Search error:", err);
+      dispatch(
+        setGptError(
+          err?.message || "Failed to fetch AI recommendations. Please try again."
+        )
+      );
+    }
+  };
+
+  const handleGPTClick = () => {
+    runSearch(searchText.current?.value || "");
+  };
+
+  const handleSampleClick = (sample) => {
+    if (searchText.current) {
+      searchText.current.value = sample;
+    }
+    runSearch(sample);
+  };
+
   return (
-    <div className='pt-[30%] md:pt-[14%] flex justify-center '>
-        <form className="w-full bg-black rounded-lg  p-6 m-4 mb-0 flex justify-center" onSubmit={(e)=> e.preventDefault()}>
-          <input 
-            ref={searchText}
-            type='text' className='m-4 px-4 py-2 rounded-md md:w-6/12 w-5/12' placeholder='what would you like to watch' />
-            <button className='py-2 text-white px-4 m-4 bg-red-600 rounded-md md:w-2/12 w-3/12'
-            onClick={handleGPTClick}
-            >Search</button>
-        </form>
-    </div>
-  )
-}
+    <div className="pt-28 md:pt-32 px-4 flex flex-col items-center">
+      <div className="w-full max-w-3xl bg-black/85 border border-white/10 rounded-xl p-5 md:p-6 shadow-2xl">
+        <h1 className="text-xl md:text-2xl font-bold text-white mb-4 text-center">
+          What would you like to watch today?
+        </h1>
 
-export default GptSearchBar
+        <form
+          className="flex flex-col sm:flex-row gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleGPTClick();
+          }}
+        >
+          <input
+            ref={searchText}
+            type="text"
+            className="flex-1 px-4 py-3 rounded-lg bg-gray-900 text-white border border-gray-700 focus:border-red-500 focus:outline-none text-sm md:text-base"
+            placeholder="e.g., Funny Indian retro movies or sci-fi like Inception"
+          />
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="py-3 px-6 text-white font-semibold bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors whitespace-nowrap"
+          >
+            {isLoading ? "Searching..." : "Search"}
+          </button>
+        </form>
+
+        <div className="flex flex-wrap gap-2 mt-4 justify-center">
+          {SAMPLE_PROMPTS.map((sample) => (
+            <button
+              key={sample}
+              type="button"
+              disabled={isLoading}
+              onClick={() => handleSampleClick(sample)}
+              className="text-xs px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-gray-200 transition-colors disabled:opacity-50"
+            >
+              {sample}
+            </button>
+          ))}
+        </div>
+
+        {error && (
+          <p className="mt-4 text-center text-sm text-red-400 bg-red-950/50 border border-red-800/60 rounded-lg py-2 px-3">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default GptSearchBar;

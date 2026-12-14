@@ -1,20 +1,44 @@
-import React from 'react'
-import { infoIcon, playIcon } from '../Assets'
-const VideoTitle = ({title, description}) => {
-  return (
-    <div className='w-screen aspect-video pt-[25%] md:pt-[15%] pl-4 md:pl-8 absolute text-white bg-gradient-to-r overflow-hidden from-black'>
-        <h1 className='font-bold md:text-5xl text-3xl px-6'>{title}</h1>
-        <p className='text-md px-6 mt-5 w-2/4 hidden md:block'>{description}</p>
-        <div className='mx-4'>
-          
-            <button className='bg-white m-2 text-black p-1 md:p-2 px-4 md:px-8 text-sm md:text-lg rounded-lg font-bold hover:bg-opacity-80'>
-                <img className='md:w-4 md:h-4 inline w-2 h-2' src={playIcon} alt="play"/> Play
-               </button>
-            <button className='bg-gray-600 m-2 text-white p-1 md:p-2 px-4 md:px-8 text-sm hidden md:inline-block  md:text-lg rounded-lg font-bold bg-opacity-40'>
-              <img className='w-5 h-5 inline m-1 object-center' src={infoIcon} alt="info"/>More Info</button>
-        </div>
-    </div>
-  )
-}
+import React from "react";
+import { useNavigate } from "react-router-dom";
+import { infoIcon, playIcon } from "../Assets";
 
-export default VideoTitle
+const VideoTitle = ({ movieId, title, description }) => {
+  const navigate = useNavigate();
+
+  const handleOpenDetails = () => {
+    if (movieId) {
+      navigate(`/movie/${movieId}`);
+    }
+  };
+
+  return (
+    <div className="w-full aspect-video pt-[18%] sm:pt-[20%] md:pt-[14%] px-6 md:px-14 absolute inset-0 z-10 text-white bg-gradient-to-r from-black via-black/65 to-transparent flex flex-col justify-center md:justify-start">
+      <h1 className="font-bold text-2xl sm:text-4xl md:text-5xl max-w-2xl leading-tight drop-shadow-md">
+        {title}
+      </h1>
+      <p className="text-sm md:text-base mt-3 md:mt-4 max-w-xl text-gray-200 hidden md:line-clamp-3">
+        {description}
+      </p>
+      <div className="flex items-center gap-3 mt-4 md:mt-6">
+        <button
+          type="button"
+          onClick={handleOpenDetails}
+          className="bg-white text-black px-4 md:px-7 py-1.5 md:py-2.5 text-sm md:text-base rounded-md font-bold hover:bg-white/80 transition-colors flex items-center gap-2"
+        >
+          <img className="w-3.5 h-3.5 md:w-4 md:h-4" src={playIcon} alt="" />
+          Play
+        </button>
+        <button
+          type="button"
+          onClick={handleOpenDetails}
+          className="bg-gray-500/60 hover:bg-gray-500/80 text-white px-4 md:px-7 py-1.5 md:py-2.5 text-sm md:text-base rounded-md font-semibold transition-colors hidden sm:flex items-center gap-2"
+        >
+          <img className="w-4 h-4 md:w-5 md:h-5" src={infoIcon} alt="" />
+          More Info
+        </button>
+      </div>
+    </div>
+  );
+};
+
+export default VideoTitle;
